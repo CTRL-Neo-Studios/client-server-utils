@@ -64,11 +64,10 @@ export default defineNuxtModule<ModuleOptions>({
 		// #nuxt-cs-utils  → internal alias (kept for backwards compatibility)
 		_nuxt.options.alias['#nuxt-cs-utils'] = resolver.resolve('./runtime')
 
-		// @type32/nuxt-cs-utils         → shared public surface (types + utils)
-		// @type32/nuxt-cs-utils/server  → server subpath
-		// @type32/nuxt-cs-utils/client  → client subpath
-		_nuxt.options.alias['@type32/nuxt-cs-utils'] = resolver.resolve('./runtime/index')
+		// Match subpaths before the package-wide alias.
+		_nuxt.options.alias['@type32/nuxt-cs-utils/runtime'] = resolver.resolve('./runtime/index')
 		_nuxt.options.alias['@type32/nuxt-cs-utils/server'] = resolver.resolve('./runtime/server')
 		_nuxt.options.alias['@type32/nuxt-cs-utils/client'] = resolver.resolve('./runtime/client')
+		_nuxt.options.alias['@type32/nuxt-cs-utils'] = resolver.resolve('./runtime/index')
 	},
 })

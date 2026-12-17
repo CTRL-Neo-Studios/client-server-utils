@@ -87,11 +87,13 @@ export function not<C>(clause: Clause<C>): Clause<C> {
 /*  Runtime execution                                                  */
 /* ------------------------------------------------------------------ */
 
+type ClauseResult = EvalResult & { failure?: TraceNode }
+
 async function runClause<C>(
 	clause: Clause<C>,
 	ctx: C,
 	mode: 'check' | 'audit'
-): Promise<EvalResult> {
+): Promise<ClauseResult> {
 	const trace: TraceNode = { clause: getClauseName(clause), granted: false }
 
 	try {
@@ -114,11 +116,12 @@ async function runClause<C>(
 
 			case 'custom': {
 				const verdict = await (clause.fn as (ctx: C) => Verdict | Promise<Verdict>)(ctx)
-				trace.granted = verdict.granted
+				if (verdict.error || verdict.outcome === 'error') trace.error = true
+				trace.granted = !trace.error && verdict.granted && verdict.outcome === 'granted'
 				trace.message = verdict.message ?? clause.message ?? clause.name
 
 				return {
-					passed: verdict.granted,
+					passed: trace.granted,
 					trace,
 					error: verdict.error,
 					failedPrerequisite: verdict.outcome === 'prerequisite_missing',
@@ -129,62 +132,45 @@ async function runClause<C>(
 				const child = await runClause(clause.clause, ctx, mode)
 				trace.children = [child.trace]
 
-				if (child.error) {
-					trace.granted = false
+				if (child.trace.error) {
 					trace.error = true
-					return { passed: false, trace, error: child.error }
+					return { passed: false, trace, error: child.error, failure: child.failure ?? child.trace }
 				}
 
 				trace.granted = !child.passed
-				return {
-					passed: !child.passed,
-					trace,
-					failedPrerequisite: child.failedPrerequisite,
-				}
+				return { passed: trace.granted, trace }
 			}
 
-			case 'allOf': {
-				let passed = true
-				let error: Error | undefined
-				let failedPrerequisite = false
-				trace.children = []
-
-				for (const child of clause.clauses) {
-					const res = await runClause(child, ctx, mode)
-					trace.children.push(res.trace)
-
-					if (res.error) error = res.error
-					if (res.failedPrerequisite) failedPrerequisite = true
-					if (!res.passed) passed = false
-
-					if (mode === 'check' && !res.passed) {
-						return { passed: false, trace, error, failedPrerequisite }
-					}
-				}
-
-				return { passed, trace, error, failedPrerequisite }
-			}
-
+			case 'allOf':
 			case 'anyOf': {
-				let passed = false
-				let error: Error | undefined
-				let failedPrerequisite = false
+				const all = clause.kind === 'allOf'
+				let decision: ClauseResult | undefined
+				let fallback: ClauseResult | undefined
 				trace.children = []
 
 				for (const child of clause.clauses) {
 					const res = await runClause(child, ctx, mode)
 					trace.children.push(res.trace)
-
-					if (res.error) error = res.error
-					if (res.failedPrerequisite) failedPrerequisite = true
-					if (res.passed) passed = true
-
-					if (mode === 'check' && res.passed) {
-						return { passed: true, trace }
+					// Audit continues after the point where check would have stopped.
+					if (decision) continue
+					if (res.trace.error || res.passed !== all) {
+						decision = res
+						if (mode === 'check') break
+					} else if (!all && (!fallback || (res.failedPrerequisite && !fallback.failedPrerequisite))) {
+						fallback = res
 					}
 				}
 
-				return { passed, trace, error, failedPrerequisite }
+				const result = decision ?? fallback
+				trace.granted = result?.passed ?? all
+				if (result?.trace.error) trace.error = true
+				return {
+					passed: trace.granted,
+					trace,
+					error: result?.error,
+					failedPrerequisite: result?.failedPrerequisite,
+					failure: result?.failure ?? result?.trace,
+				}
 			}
 		}
 	} catch (err) {
@@ -203,10 +189,10 @@ function getClauseName<C>(clause: Clause<C>): string {
 
 function buildVerdict<Id extends string>(
 	id: Id,
-	result: EvalResult,
+	result: ClauseResult,
 	mode: 'check' | 'audit'
 ): Verdict<Id> {
-	if (result.passed && !result.error) {
+	if (result.passed) {
 		return {
 			granted: true,
 			permissionId: id,
@@ -216,37 +202,20 @@ function buildVerdict<Id extends string>(
 	}
 
 	let outcome: VerdictOutcome = 'denied'
-	if (result.error) outcome = 'error'
+	if (result.trace.error) outcome = 'error'
 	else if (result.failedPrerequisite) outcome = 'prerequisite_missing'
 
-	const firstFailure = findFirstFailure(result.trace)
+	const firstFailure = result.failure ?? result.trace
 
 	return {
 		granted: false,
 		permissionId: id,
 		outcome,
 		error: result.error,
-		failedAt: firstFailure?.clause,
-		message: firstFailure?.message,
+		failedAt: firstFailure.clause,
+		message: firstFailure.message,
 		trace: mode === 'audit' ? result.trace : undefined,
 	}
-}
-
-function findFirstFailure(
-	trace: TraceNode
-): { clause: string; message?: string } | undefined {
-	if (!trace.granted || trace.error) {
-		return { clause: trace.clause, message: trace.message }
-	}
-	if (trace.children) {
-		for (const child of trace.children) {
-			if (!child.granted || child.error) {
-				const found = findFirstFailure(child)
-				if (found) return found
-			}
-		}
-	}
-	return undefined
 }
 
 /* ------------------------------------------------------------------ */

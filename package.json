@@ -1,6 +1,6 @@
 {
   "name": "@type32/nuxt-cs-utils",
-  "version": "2.2.2",
+  "version": "2.2.3",
   "description": "Client/Server Utilities for Nuxt.",
   "repository": "https://github.com/CTRL-Neo-Studios/client-server-utils",
   "license": "MIT",
@@ -48,10 +48,10 @@
   ],
   "scripts": {
     "prepack": "nuxt-module-build build",
-    "dev": "pnpm run dev:prepare && nuxt dev playground",
+    "dev": "bun run dev:prepare && nuxt dev playground",
     "dev:build": "nuxt build playground",
     "dev:prepare": "nuxt-module-build build --stub && nuxt-module-build prepare && nuxt prepare playground",
-    "release": "pnpm run test && pnpm run prepack && changelogen --release && pnpm publish && git push --follow-tags",
+    "release": "bun run test && bun run prepack && changelogen --release && bun publish && git push --follow-tags",
     "test": "vitest run",
     "test:watch": "vitest watch",
     "test:types": "vue-tsc --noEmit && cd playground && vue-tsc --noEmit"
@@ -62,15 +62,19 @@
   },
   "devDependencies": {
     "@nuxt/devtools": "4.0.0-beta.3",
-    "@nuxt/kit": "^4.5.2",
+    "@nuxt/kit": "^4.6.2",
     "@nuxt/module-builder": "^1.0.3",
-    "@nuxt/schema": "^4.5.2",
+    "@nuxt/schema": "^4.6.2",
     "@nuxt/test-utils": "^4.3.3",
     "@types/node": "^26.6.4",
     "changelogen": "^0.6.2",
-    "nuxt": "^4.6.0",
+    "nuxt": "^4.6.2",
     "typescript": "6.0.3",
     "vitest": "^5.0.3",
     "vue-tsc": "^3.3.12"
-  }
+  },
+  "packageManager": "bun@1.4.2",
+  "trustedDependencies": [
+    "esbuild"
+  ]
 }

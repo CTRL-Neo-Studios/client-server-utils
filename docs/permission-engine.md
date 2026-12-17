@@ -104,7 +104,7 @@ allOf(
 
 ### `anyOf(...clauses)`
 
-OR combinator. At least one clause must pass. In `check` mode, short-circuits on the first success. In `audit` mode, evaluates all clauses.
+OR combinator. `check` stops at the first success or error. An error before a success denies access. If every alternative fails normally, the first missing prerequisite takes precedence over ordinary denials; otherwise the first denial supplies the failure details.
 
 ```ts
 anyOf(
@@ -121,7 +121,7 @@ Negates a single clause. If the inner clause passes, `not` fails, and vice versa
 not(condition('isArchived', (ctx) => ctx.post.archived))
 ```
 
-If the inner clause throws at runtime, `not` propagates the error rather than negating it.
+`not` inverts ordinary failures, including missing prerequisites. It never inverts an error, even when a custom verdict reports `outcome: 'error'` without an `Error` object. When the inner clause passes, `failedAt` identifies `not`.
 
 ---
 
@@ -146,7 +146,7 @@ if (!verdict.granted) {
 
 ### Standalone — `auditPermission(perm, ctx)`
 
-Full evaluation mode. Evaluates every clause in the tree and attaches a complete `trace` to the verdict. Use for debugging or surfacing detailed denial reasons.
+Full evaluation mode. Evaluates every clause and attaches a complete `trace`. Branches that `check` would skip appear in the trace, but cannot change the decision or failure details, even if they throw.
 
 ```ts
 import { auditPermission } from '@type32/nuxt-cs-utils'
@@ -222,7 +222,7 @@ const verdict = await requestEngine.check(canEditPost, { post: targetPost })
 
 | Field | Type | Description |
 |---|---|---|
-| `granted` | `boolean` | `true` if all clauses passed and no error occurred. |
+| `granted` | `boolean` | Whether the root expression passed. |
 | `permissionId` | `Id` | The ID of the evaluated permission, inferred as a string literal. |
 | `outcome` | `VerdictOutcome` | One of `'granted'`, `'denied'`, `'prerequisite_missing'`, `'error'`. |
 | `failedAt` | `string \| undefined` | Name of the first clause that caused denial. |
@@ -234,10 +234,10 @@ const verdict = await requestEngine.check(canEditPost, { post: targetPost })
 
 | Value | When |
 |---|---|
-| `'granted'` | All clauses passed, no errors. |
-| `'denied'` | One or more `gate` or `condition` clauses failed. |
-| `'prerequisite_missing'` | A `prerequisite` clause failed (and no error occurred). |
-| `'error'` | A clause threw an exception at runtime. |
+| `'granted'` | The root expression passed. |
+| `'denied'` | An ordinary failure decided the result. |
+| `'prerequisite_missing'` | A missing prerequisite decided the result. |
+| `'error'` | A thrown exception or custom error decided the result. |
 
 ---
 
@@ -250,7 +250,7 @@ interface TraceNode {
   clause:    string        // clause name, or kind for composites (e.g. 'allOf')
   granted:   boolean       // whether this node passed
   message?:  string        // denial message, if applicable
-  error?:    boolean       // true if this node threw
+  error?:    boolean       // true if an error decided this node
   children?: TraceNode[]   // populated for allOf, anyOf, not
 }
 ```

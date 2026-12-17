@@ -1,6 +1,10 @@
 # Changelog
 
 
+## v2.2.5
+
+[compare changes](https://github.com/CTRL-Neo-Studios/client-server-utils/compare/v2.2.4...v2.2.5)
+
 ## v2.2.4
 
 [compare changes](https://github.com/CTRL-Neo-Studios/client-server-utils/compare/v2.2.2...v2.2.4)

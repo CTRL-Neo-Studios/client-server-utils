@@ -1,6 +1,18 @@
 # Changelog
 
 
+## v2.2.4
+
+[compare changes](https://github.com/CTRL-Neo-Studios/client-server-utils/compare/v2.2.2...v2.2.4)
+
+### 🩹 Fixes
+
+- Corrected permission combinator evaluation and failure attribution ([9f1a69f](https://github.com/CTRL-Neo-Studios/client-server-utils/commit/9f1a69f))
+
+### ❤️ Contributors
+
+- Type-32 ([@Type-32](https://github.com/Type-32))
+
 ## v2.2.2
 
 [compare changes](https://github.com/CTRL-Neo-Studios/client-server-utils/compare/v2.2.1...v2.2.2)
